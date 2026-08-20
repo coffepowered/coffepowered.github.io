@@ -10,23 +10,29 @@ math = true
 d3 = true
 +++
 
-<h1 id="llm-assisted-work">LLM-assisted work?</h1>
-<p>Will the LLM take over us? Yes, no. Maybe.</p>
-<p>The only thing I&rsquo;m sure about is that those cool stuff are not able to assess the certainty of text (&ldquo;opinions?&rdquo;) they generate.</p>
-<p>Moreover, In my humanly-limited experience, I have yet to see LLMs to meaningful contribute to any asset, i.e. to add valuable and extensive contribution to non-throaway code. All of this may seem strong, but hey, this does not mean productivity cannot be positively impacted.</p>
-<p>Today, I&rsquo;ll be impersonating a journalist or blogger, dealing with a niche site generator as a contraint [^1].
-I need to re-elaborate some data from EFSA about coffee in 5 minutes.</p>
-<h2 id="rules-of-the-game-for-today">Rules of the game, for today</h2>
-<p>Here are the rules of the game I&rsquo;ll start with:</p>
-<ul>
-<li>On the D3.js part, I&rsquo;ll be as &ldquo;clean hands&rdquo; as possible, avoiding any major code contribution</li>
-<li>As anticipated, the site generator works as a &ldquo;constraint&rdquo;, i.e. the plot has to be integrated with an existing system (this blog)</li>
-<li>The initial idea of the design is provided very clearly (a pre-made plot, from EFSA),</li>
-<li>I am evaluating only the &ldquo;graphic&rdquo; capabilities, for the time being.</li>
-</ul>
-<p>You can see below how it went, with actual reference, actually it took more than 5 minutes (about 15).</p>
-<h2 id="day-0-result">Day 0: result</h2>
+# LLM-assisted work?
 
+Will the LLM take over us? Yes, no. Maybe.
+
+The only thing I’m sure about is that those cool stuff are not able to assess the certainty of text (“opinions?”) they generate.
+
+Moreover, In my humanly-limited experience, I have yet to see LLMs to meaningful contribute to any asset, i.e. to add valuable and extensive contribution to non-throaway code. All of this may seem strong, but hey, this does not mean productivity cannot be positively impacted.
+
+Today, I’ll be impersonating a journalist or blogger, dealing with a niche site generator as a contraint [^1].
+I need to re-elaborate some data from EFSA about coffee in 5 minutes.
+
+## Rules of the game, for today
+
+Here are the rules of the game I’ll start with:
+
+- On the D3.js part, I’ll be as “clean hands” as possible, avoiding any major code contribution
+- As anticipated, the site generator works as a “constraint”, i.e. the plot has to be integrated with an existing system (this blog)
+- The initial idea of the design is provided very clearly (a pre-made plot, from EFSA),
+- I am evaluating only the “graphic” capabilities, for the time being.
+
+You can see below how it went, with actual reference, actually it took more than 5 minutes (about 15).
+
+## Day 0: result
 
 <div id="caffeineChart"></div>
 
@@ -165,11 +171,13 @@ I need to re-elaborate some data from EFSA about coffee in 5 minutes.</p>
       .text(d.icon);
   });
 </script>
-<p>Done with</p>
-<ul>
-<li><a href="https://claude.ai/public/artifacts/35b4af1f-4016-4604-a885-2865937864d1">Claude chat</a></li>
-<li>github copilot edit</li>
-</ul>
-<p>Honestly, it is good, but it took about 3x what I wanted to. Let&rsquo;s see what can be achieved with anoter round.
-After all, estimation is a long-standing issue in software development.</p>
-<p>[^1] it&rsquo;s called Hugo. I like it actually, but for the sake of the exercise it a &ldquo;contraint&rdquo; applied on top of the LLM</p>
+
+Done with
+
+- [Claude chat](https://claude.ai/public/artifacts/35b4af1f-4016-4604-a885-2865937864d1)
+- github copilot edit
+
+Honestly, it is good, but it took about 3x what I wanted to. Let’s see what can be achieved with anoter round.
+After all, estimation is a long-standing issue in software development.
+
+[^1] it’s called Hugo. I like it actually, but for the sake of the exercise it a “contraint” applied on top of the LLM
