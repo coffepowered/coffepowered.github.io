@@ -1,198 +1,317 @@
 #!/usr/bin/env python3
-"""Recover Hugo content from the currently published, generated HTML.
-
-The repository historically tracked the rendered site on ``main`` while the
-original Hugo sources stopped being updated on another branch.  This script
-turns the rendered article bodies back into Hugo content files without trying
-to rewrite the author's prose.  The recovered bodies intentionally remain raw
-HTML; new posts can be written normally in Markdown.
-"""
+"""Convert raw HTML inside Hugo markdown posts into clean Hugo Markdown."""
 
 from __future__ import annotations
 
-import email.utils
+import glob
 import html
-import json
+import os
 import re
-import xml.etree.ElementTree as ET
-from collections import defaultdict
 from pathlib import Path
+from bs4 import BeautifulSoup, NavigableString, Tag
 
 
-ROOT = Path(__file__).resolve().parents[1]
-CONTENT = ROOT / "content"
-def toml_string(value: str) -> str:
-    return json.dumps(value, ensure_ascii=False)
+def clean_html_entities_in_text(text: str) -> str:
+    text = text.replace('&ldquo;', '"').replace('&rdquo;', '"')
+    text = text.replace('&lsquo;', "'").replace('&rsquo;', "'")
+    text = text.replace('&ndash;', '–').replace('&mdash;', '—')
+    text = text.replace('&hellip;', '…')
+    text = text.replace('&#123;&#123;', '{{').replace('&#125;&#125;', '}}')
+    text = text.replace('&nbsp;', ' ')
+    text = text.replace('&#160;', ' ')
+    text = text.replace('&#34;', '"').replace('&#39;', "'")
+    text = html.unescape(text)
+    return text
 
 
-def clean_text(value: str) -> str:
-    value = re.sub(r"<[^>]+>", " ", value)
-    return re.sub(r"\s+", " ", html.unescape(value)).strip()
+def convert_node(node, list_depth=0, in_blockquote=False):
+    if isinstance(node, NavigableString):
+        text = str(node)
+        text = text.replace('&#123;&#123;', '{{').replace('&#125;&#125;', '}}')
+        return text
+
+    if not isinstance(node, Tag):
+        return ""
+
+    # Preserve special raw HTML tags
+    if node.name in ['script', 'iframe', 'style', 'link']:
+        return f"\n\n{str(node)}\n\n"
+
+    if node.name == 'div':
+        classes = node.get('class', [])
+        if 'highlight' in classes:
+            table = node.find('table')
+            code_tag = node.find('code')
+            lang = ""
+            if code_tag:
+                for c in code_tag.get('class', []):
+                    if c.startswith('language-'):
+                        lang = c.replace('language-', '')
+                if not lang and code_tag.has_attr('data-lang'):
+                    lang = code_tag['data-lang']
+
+            if lang in ['py', 'python3']:
+                lang = 'python'
+            elif lang in ['js', 'javascript']:
+                lang = 'javascript'
+            elif lang in ['sh', 'bash', 'shell']:
+                lang = 'bash'
+            elif lang in ['sql']:
+                lang = 'sql'
+
+            code_text = ""
+            if table:
+                tds = table.find_all('td')
+                if len(tds) >= 2:
+                    code_td = tds[1]
+                    code_pre = code_td.find('pre')
+                    if code_pre:
+                        code_text = code_pre.get_text()
+            elif code_tag:
+                code_text = code_tag.get_text()
+            elif node.find('pre'):
+                code_text = node.find('pre').get_text()
+
+            code_text = clean_html_entities_in_text(code_text).rstrip()
+            return f"\n\n```{lang}\n{code_text}\n```\n\n"
+
+        if 'footnotes' in classes or node.get('role') == 'doc-endnotes':
+            return ""
+
+        node_id = node.get('id', '')
+        if node_id and any(kw in node_id.lower() for kw in ['chart', 'div', 'd3', 'canvas', 'andrea', 'bar', 'test']):
+            return f"\n\n{str(node)}\n\n"
+
+        inner = "".join(convert_node(c, list_depth, in_blockquote) for c in node.children)
+        return inner
+
+    if node.name == 'pre':
+        code_tag = node.find('code')
+        lang = ""
+        if code_tag:
+            for c in code_tag.get('class', []):
+                if c.startswith('language-'):
+                    lang = c.replace('language-', '')
+            if not lang and code_tag.has_attr('data-lang'):
+                lang = code_tag['data-lang']
+            code_text = code_tag.get_text()
+        else:
+            code_text = node.get_text()
+        code_text = clean_html_entities_in_text(code_text).rstrip()
+        return f"\n\n```{lang}\n{code_text}\n```\n\n"
+
+    if node.name in ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']:
+        level = int(node.name[1])
+        inner = "".join(convert_node(c, list_depth, in_blockquote) for c in node.children).strip()
+        inner = clean_html_entities_in_text(inner)
+        return f"\n\n{'#' * level} {inner}\n\n"
+
+    if node.name == 'p':
+        inner = "".join(convert_node(c, list_depth, in_blockquote) for c in node.children).strip()
+        if not inner:
+            return ""
+        return f"\n\n{inner}\n\n"
+
+    if node.name in ['strong', 'b']:
+        inner = "".join(convert_node(c, list_depth, in_blockquote) for c in node.children)
+        if not inner.strip():
+            return inner
+        return f"**{inner}**"
+
+    if node.name in ['em', 'i']:
+        inner = "".join(convert_node(c, list_depth, in_blockquote) for c in node.children)
+        if not inner.strip():
+            return inner
+        return f"*{inner}*"
+
+    if node.name in ['del', 's']:
+        inner = "".join(convert_node(c, list_depth, in_blockquote) for c in node.children)
+        if not inner.strip():
+            return inner
+        return f"~~{inner}~~"
+
+    if node.name == 'code':
+        inner = node.get_text()
+        inner = clean_html_entities_in_text(inner)
+        return f"`{inner}`"
+
+    if node.name == 'sup':
+        if node.has_attr('id') and node['id'].startswith('fnref:'):
+            fn_id = node['id'].replace('fnref:', '')
+            return f"[^{fn_id}]"
+        a_tag = node.find('a')
+        if a_tag and a_tag.has_attr('href') and a_tag['href'].startswith('#fn:'):
+            fn_id = a_tag['href'].replace('#fn:', '')
+            return f"[^{fn_id}]"
+        inner = "".join(convert_node(c, list_depth, in_blockquote) for c in node.children)
+        return f"<sup>{inner}</sup>"
+
+    if node.name == 'a':
+        href = node.get('href', '')
+        if 'footnote-backref' in node.get('class', []):
+            return ""
+        inner = "".join(convert_node(c, list_depth, in_blockquote) for c in node.children).strip()
+        if not inner:
+            return href
+        return f"[{inner}]({href})"
+
+    if node.name == 'img':
+        src = node.get('src', '')
+        alt = node.get('alt', '')
+        alt = clean_html_entities_in_text(alt)
+        return f"\n\n![{alt}]({src})\n\n"
+
+    if node.name == 'figure':
+        img = node.find('img')
+        figcaption = node.find('figcaption')
+        if img:
+            src = img.get('src', '')
+            alt = img.get('alt', '')
+            alt = clean_html_entities_in_text(alt)
+            caption = figcaption.get_text().strip() if figcaption else ""
+            caption = clean_html_entities_in_text(caption)
+            if caption:
+                return f"\n\n![{alt}]({src} \"{caption}\")\n\n"
+            return f"\n\n![{alt}]({src})\n\n"
+        return str(node)
+
+    if node.name == 'blockquote':
+        classes = node.get('class', [])
+        if 'twitter-tweet' in classes:
+            return f"\n\n{str(node)}\n\n"
+        inner = "".join(convert_node(c, list_depth, in_blockquote=True) for c in node.children).strip()
+        lines = inner.splitlines()
+        quoted = "\n".join(f"> {l}" if l else ">" for l in lines)
+        return f"\n\n{quoted}\n\n"
+
+    if node.name == 'ul':
+        items = []
+        for c in node.children:
+            if c.name == 'li':
+                item_content = "".join(convert_node(sub, list_depth + 1, in_blockquote) for sub in c.children).strip()
+                indent = "  " * list_depth
+                li_lines = item_content.splitlines()
+                if li_lines:
+                    first_line = f"{indent}- {li_lines[0]}"
+                    rest_lines = [f"{indent}  {l}" for l in li_lines[1:]]
+                    items.append("\n".join([first_line] + rest_lines))
+        return "\n\n" + "\n".join(items) + "\n\n"
+
+    if node.name == 'ol':
+        items = []
+        idx = 1
+        for c in node.children:
+            if c.name == 'li':
+                item_content = "".join(convert_node(sub, list_depth + 1, in_blockquote) for sub in c.children).strip()
+                indent = "  " * list_depth
+                li_lines = item_content.splitlines()
+                if li_lines:
+                    first_line = f"{indent}{idx}. {li_lines[0]}"
+                    rest_lines = [f"{indent}   {l}" for l in li_lines[1:]]
+                    items.append("\n".join([first_line] + rest_lines))
+                idx += 1
+        return "\n\n" + "\n".join(items) + "\n\n"
+
+    if node.name == 'hr':
+        return "\n\n---\n\n"
+
+    if node.name == 'details':
+        summary = node.find('summary')
+        summary_text = summary.get_text().strip() if summary else "Details"
+        summary_text = clean_html_entities_in_text(summary_text)
+        inner_elements = [c for c in node.children if c != summary]
+        inner_content = "".join(convert_node(c, list_depth, in_blockquote) for c in inner_elements).strip()
+        return f"\n\n<details>\n<summary>{summary_text}</summary>\n\n{inner_content}\n\n</details>\n\n"
+
+    return "".join(convert_node(c, list_depth, in_blockquote) for c in node.children)
 
 
-def slug_from_url(value: str) -> str | None:
-    match = re.search(r"/blogs/([^/]+)/?", value)
-    return match.group(1) if match else None
+def extract_footnotes(soup):
+    footnotes_dict = {}
+    fn_div = soup.find('div', class_='footnotes') or soup.find(attrs={'role': 'doc-endnotes'})
+    if fn_div:
+        for li in fn_div.find_all('li'):
+            fn_id = li.get('id', '').replace('fn:', '')
+            for backref in li.find_all('a', class_='footnote-backref'):
+                backref.decompose()
+            converted_parts = []
+            for c in li.children:
+                part = convert_node(c).strip()
+                if part:
+                    converted_parts.append(part)
+            fn_content = "\n\n".join(converted_parts)
+            fn_content = clean_html_entities_in_text(fn_content)
+            lines = fn_content.splitlines()
+            if lines:
+                first = lines[0]
+                rest = [f"    {l}" for l in lines[1:]]
+                formatted = "\n".join([first] + rest)
+                footnotes_dict[fn_id] = formatted
+    return footnotes_dict
 
 
-def rss_metadata() -> dict[str, dict[str, str]]:
-    result: dict[str, dict[str, str]] = {}
-    tree = ET.parse(ROOT / "index.xml")
-    for item in tree.findall("./channel/item"):
-        link = item.findtext("link", "")
-        slug = slug_from_url(link)
-        if not slug:
+def convert_full_post(text: str) -> str:
+    parts = text.split('+++')
+    if len(parts) < 3:
+        return text
+    fm = parts[1]
+    body = '+++'.join(parts[2:])
+
+    body = body.replace('&#123;&#123;', '{{').replace('&#125;&#125;', '}}')
+
+    soup = BeautifulSoup(body, 'html.parser')
+    footnotes = extract_footnotes(soup)
+    fn_div = soup.find('div', class_='footnotes') or soup.find(attrs={'role': 'doc-endnotes'})
+    if fn_div:
+        fn_div.decompose()
+
+    converted = "".join(convert_node(c) for c in soup.children)
+
+    # Post processing cleanup
+    converted = re.sub(r'\n{3,}', '\n\n', converted).strip()
+
+    # Clean math entities inside equations: e.g. q&rsquo; -> q'
+    def clean_math(match):
+        m = match.group(0)
+        m = clean_html_entities_in_text(m)
+        return m
+
+    converted = re.sub(r'\$\$[\s\S]*?\$\$', clean_math, converted)
+    converted = re.sub(r'\$[^\$\n]+\$', clean_math, converted)
+
+    if footnotes:
+        converted += '\n\n'
+        for k, v in footnotes.items():
+            converted += f'[^{k}]: {v}\n'
+
+    has_math = bool(re.search(r'\$\$|\$[^\$]+\$', converted))
+    fm_clean = fm
+    if has_math and 'math = true' not in fm_clean:
+        lines = fm_clean.strip().splitlines()
+        lines.append('math = true')
+        fm_clean = '\n' + '\n'.join(lines) + '\n'
+
+    return '+++' + fm_clean + '+++\n\n' + converted + '\n'
+
+
+def main():
+    root = Path("/Users/andrea/ProjectsPersonal/coffepowered.github.io")
+    content_dir = root / "content"
+    
+    posts = sorted(list((content_dir / "blogs").glob("*.md")) + [content_dir / "su-questo-sito.md"])
+    converted_count = 0
+    
+    for p in posts:
+        if p.name.endswith('_index.md') or p.name == 'feature-showcase-test.md':
             continue
-        parsed = email.utils.parsedate_to_datetime(item.findtext("pubDate", ""))
-        result[slug] = {
-            "title": item.findtext("title", "").strip(),
-            "date": parsed.isoformat(),
-        }
-    return result
+        src = p.read_text(encoding="utf-8")
+        result = convert_full_post(src)
+        p.write_text(result, encoding="utf-8")
+        converted_count += 1
+        print(f"Converted {p.name} ({len(src)} -> {len(result)} bytes)")
+
+    print(f"\nSuccessfully converted {converted_count} files to Markdown!")
 
 
-def listing_summaries() -> dict[str, str]:
-    source = (ROOT / "blogs" / "index.html").read_text(encoding="utf-8")
-    result: dict[str, str] = {}
-    pattern = re.compile(
-        r'<section>\s*<a href="(?P<url>[^"]+)" class="image">.*?'
-        r'<h3>.*?</h3>\s*</header>\s*<p>(?P<summary>.*?)</p>',
-        re.DOTALL,
-    )
-    for match in pattern.finditer(source):
-        slug = slug_from_url(match.group("url"))
-        if slug:
-            result[slug] = clean_text(match.group("summary"))
-    return result
-
-
-def taxonomy_memberships(kind: str) -> dict[str, set[str]]:
-    result: dict[str, set[str]] = defaultdict(set)
-    base = ROOT / kind
-    if not base.exists():
-        return result
-    for index in sorted(base.glob("*/index.html")):
-        term = index.parent.name
-        source = index.read_text(encoding="utf-8")
-        for url in re.findall(r'href="(?:https://coffepowered\.github\.io)?/blogs/[^"#?]+', source):
-            slug = slug_from_url(url)
-            if slug:
-                result[slug].add(term)
-    return result
-
-
-def extract_article(path: Path) -> tuple[str, str, str]:
-    source = path.read_text(encoding="utf-8")
-    match = re.search(
-        r'<div class="inner">\s*'
-        r'<header class="major">\s*<h1>(?P<title>.*?)</h1>\s*</header>\s*'
-        r'(?P<rest>.*?)\s*</div>\s*</section>\s*<!-- Disqus Inject -->',
-        source,
-        re.DOTALL,
-    )
-    if not match:
-        raise RuntimeError(f"Could not find article body in {path}")
-
-    rest = match.group("rest").strip()
-    image = ""
-    image_match = re.match(
-        r'<span class="image main"><img src="(?P<src>[^"]+)"[^>]*></span>\s*',
-        rest,
-        re.DOTALL,
-    )
-    if image_match:
-        image = image_match.group("src")
-        rest = rest[image_match.end() :].strip()
-
-    # The theme loads Twitter's widget script once per page when required.
-    rest = re.sub(
-        r'<script\s+async\s+src="https://platform\.twitter\.com/widgets\.js"[^>]*></script>',
-        "",
-        rest,
-        flags=re.IGNORECASE,
-    ).strip()
-    # Literal double braces inside rendered code samples would otherwise be
-    # interpreted as Hugo template/shortcode delimiters on the next build.
-    rest = rest.replace("{{", "&#123;&#123;").replace("}}", "&#125;&#125;")
-    return clean_text(match.group("title")), image, rest
-
-
-def write_article(
-    path: Path,
-    metadata: dict[str, dict[str, str]],
-    summaries: dict[str, str],
-    tags: dict[str, set[str]],
-    categories: dict[str, set[str]],
-) -> None:
-    slug = path.parent.name
-    source = path.read_text(encoding="utf-8")
-    title, image, body = extract_article(path)
-    published = metadata.get(slug)
-
-    date = published["date"] if published else "2017-10-31T21:28:43Z"
-    if published:
-        title = published["title"] or title
-
-    frontmatter = [
-        "+++",
-        f"title = {toml_string(title)}",
-        'type = "blog"',
-        f"date = {date}",
-    ]
-    if summaries.get(slug):
-        frontmatter.append(f"description = {toml_string(summaries[slug])}")
-    if image:
-        frontmatter.append(f"image = {toml_string(image)}")
-    if tags.get(slug):
-        frontmatter.append(f"tags = {toml_string(sorted(tags[slug]))}")
-    if categories.get(slug):
-        frontmatter.append(f"categories = {toml_string(sorted(categories[slug]))}")
-    if "katex" in source.lower():
-        frontmatter.append("math = true")
-    if re.search(r"(?:d3\.v\d|d3@\d|\bd3\.)", source):
-        frontmatter.append("d3 = true")
-    if "plotly" in source.lower():
-        frontmatter.append("plotly = true")
-    if "twitter-tweet" in source:
-        frontmatter.append("twitter = true")
-    if not published:
-        # Keep old experiment URLs alive without putting them in the new archive.
-        frontmatter.append("unlisted = true")
-    frontmatter.append("+++")
-
-    destination = CONTENT / "blogs" / f"{slug}.md"
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text("\n".join(frontmatter) + "\n\n" + body + "\n", encoding="utf-8")
-
-
-def write_about() -> None:
-    title, image, body = extract_article(ROOT / "su-questo-sito" / "index.html")
-    lines = [
-        "+++",
-        f"title = {toml_string(title)}",
-        "date = 2017-10-31T21:28:43Z",
-        f"image = {toml_string(image)}",
-        "hideDate = true",
-        "+++",
-        body,
-        "",
-    ]
-    (CONTENT / "su-questo-sito.md").write_text("\n".join(lines), encoding="utf-8")
-
-
-def main() -> None:
-    CONTENT.mkdir(exist_ok=True)
-    metadata = rss_metadata()
-    summaries = listing_summaries()
-    tags = taxonomy_memberships("tags")
-    categories = taxonomy_memberships("categories")
-
-    for path in sorted((ROOT / "blogs").glob("*/index.html")):
-        write_article(path, metadata, summaries, tags, categories)
-
-    write_about()
-    print(f"Recovered {len(list((CONTENT / 'blogs').glob('*.md')))} blog pages and the about page")
-
-
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
