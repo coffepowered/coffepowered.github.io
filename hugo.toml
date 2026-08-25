@@ -36,9 +36,9 @@ enableGitInfo = false
           inline = [['\(', '\)'], ['$', '$']]
   [markup.highlight]
     codeFences = true
-    lineNos = true
+    lineNos = false
     lineNumbersInTable = false
-    noClasses = false
+    noClasses = true
     style = "github-dark"
 
 [module]

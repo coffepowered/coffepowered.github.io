@@ -316,19 +316,43 @@ blockquote {
   box-shadow: inset 4px 0 12px rgba(255, 114, 34, 0.12);
 }
 
+code {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.88em;
+}
+
+p code, li code, td code, th code {
+  background: #14322a;
+  border: 1px solid #1f4a3e;
+  color: #ddf3ea;
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+}
+
+pre code {
+  background: transparent;
+  padding: 0;
+  border: none;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
 .highlight,
 .code {
-  background: #05100d;
+  background: #0d1117;
   border: 1px solid var(--surface-border);
   border-radius: 8px;
-  padding: 0.5rem;
+  padding: 0.25rem 0.5rem;
   margin: 1.5em 0;
+  overflow-x: auto;
 }
 
 .highlight pre,
 .code pre {
   padding: 0.75rem;
   margin: 0;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 .post-navigator {
