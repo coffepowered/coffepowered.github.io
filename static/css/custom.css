@@ -56,15 +56,16 @@ body > header {
   text-decoration: none;
 }
 
-.site-heading .title h1 {
+.site-heading .site-name {
   display: inline;
-  margin: 0;
-  font-size: clamp(2rem, 5vw, 3.25rem);
+  font-size: clamp(1.5rem, 3.5vw, 2rem);
+  font-weight: 750;
+  line-height: 1;
   letter-spacing: -0.04em;
   color: var(--heading-color);
 }
 
-.site-heading span {
+.site-heading > span:not(.site-name) {
   color: var(--muted-color);
   font-size: 0.95rem;
   font-style: italic;
@@ -101,11 +102,12 @@ nav a:hover {
 .article-header h1 {
   letter-spacing: -0.035em;
   color: var(--heading-color);
+  font-weight: 750;
 }
 
 .home-intro h1 {
   margin-bottom: 0.4rem;
-  font-size: clamp(2rem, 4vw, 2.35rem);
+  font-size: clamp(2.4rem, 5vw, 3.25rem);
   line-height: 1.18;
 }
 
@@ -407,7 +409,7 @@ footer {
     display: block;
   }
 
-  .site-heading span {
+  .site-heading > span:not(.site-name) {
     display: block;
     margin-top: 0.25rem;
   }

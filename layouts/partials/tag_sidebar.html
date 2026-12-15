@@ -3,7 +3,7 @@
   <div class="tag-cloud">
     {{ range .Site.Taxonomies.tags.ByCount }}
       {{ $visible := where .Pages "Params.unlisted" "ne" true }}
-      {{ if gt (len $visible) 0 }}
+      {{ if ge (len $visible) 3 }}
         <a class="tag" href="{{ .Page.RelPermalink }}">
           #{{ .Page.Title | lower }}<span class="tag-count">{{ len $visible }}</span>
         </a>
