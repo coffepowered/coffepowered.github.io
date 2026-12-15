@@ -9,13 +9,17 @@
       <h2 id="posts-title" class="visually-hidden">Articoli</h2>
       <ul class="blog-posts">
         {{ $posts := where (where .Site.RegularPages "Section" "blogs") "Params.unlisted" "ne" true }}
-        {{ range $posts.ByDate.Reverse }}
+        {{ $cutoff := now.AddDate -2 0 0 }}
+        {{ $recentPosts := where $posts "Date" "ge" $cutoff }}
+        {{ $recentPosts = first 8 $recentPosts.ByDate.Reverse }}
+        {{ range $recentPosts }}
           <li>
             <time datetime="{{ .Date.Format `2006-01-02` }}">{{ .Date.Format (default "02 Jan 2006" .Site.Params.dateFormat) }}</time>
             <a href="{{ .RelPermalink }}">{{ .Title }}</a>
           </li>
         {{ end }}
       </ul>
+      <p class="archive-link"><a href="{{ `/blogs/` | relURL }}">Vedi tutti gli articoli nell’archivio →</a></p>
     </section>
 
     {{ partial "tag_sidebar.html" . }}

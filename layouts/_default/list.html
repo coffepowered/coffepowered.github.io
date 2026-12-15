@@ -22,7 +22,7 @@
     <div class="archive-layout">
       <section class="post-archive" aria-label="Elenco articoli">
         <ul class="blog-posts">
-          {{ $pages := where .Pages "Params.unlisted" "ne" true }}
+          {{ $pages := where .RegularPages "Params.unlisted" "ne" true }}
           {{ range $pages.ByDate.Reverse }}
             <li>
               <time datetime="{{ .Date.Format `2006-01-02` }}">{{ .Date.Format (default "02 Jan 2006" .Site.Params.dateFormat) }}</time>
