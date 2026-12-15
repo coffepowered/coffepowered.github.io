@@ -38,7 +38,7 @@ enableGitInfo = false
     codeFences = true
     lineNos = true
     lineNumbersInTable = false
-    noClasses = false
+    noClasses = true
     style = "github-dark"
 
 [module]
