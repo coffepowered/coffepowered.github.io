@@ -3,12 +3,12 @@
     <h1>{{ .Title }}</h1>
     {{ with .Description }}<p>{{ . }}</p>{{ end }}
     {{ if eq .Kind "term" }}
-      <p class="filter-note"><a href="{{ `/blogs/` | relURL }}">Mostra tutti gli articoli</a></p>
+      <p class="filter-note"><a href="{{ "blogs/" | relLangURL }}">{{ T "showAll" }}</a></p>
     {{ end }}
   </header>
 
   {{ if eq .Kind "taxonomy" }}
-    <div class="tag-cloud taxonomy-directory" aria-label="Elenco {{ .Title }}">
+    <div class="tag-cloud taxonomy-directory" aria-label="{{ T "directory" . }}">
       {{ range .Data.Terms.ByCount }}
         {{ $visible := where .Pages "Params.unlisted" "ne" true }}
         {{ if gt (len $visible) 0 }}
@@ -20,7 +20,7 @@
     </div>
   {{ else }}
     <div class="archive-layout">
-      <section class="post-archive" aria-label="Elenco articoli">
+      <section class="post-archive" aria-label="{{ T "articleList" }}">
         <ul class="blog-posts">
           {{ $pages := where .RegularPages "Params.unlisted" "ne" true }}
           {{ range $pages.ByDate.Reverse }}
@@ -29,7 +29,7 @@
               <a href="{{ .RelPermalink }}">{{ .Title }}</a>
             </li>
           {{ else }}
-            <li>Nessun articolo.</li>
+            <li>{{ T "noArticles" }}</li>
           {{ end }}
         </ul>
       </section>

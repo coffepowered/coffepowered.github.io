@@ -1,12 +1,12 @@
 {{ define "main" }}
   <section class="home-intro" aria-labelledby="home-title">
-    <h1 id="home-title">Appunti, dati e cose interessanti.</h1>
+    <h1 id="home-title">{{ T "intro" }}</h1>
     <p>{{ .Site.Params.description }}</p>
   </section>
 
   <div class="archive-layout">
     <section class="post-archive" aria-labelledby="posts-title">
-      <h2 id="posts-title" class="visually-hidden">Articoli</h2>
+      <h2 id="posts-title" class="visually-hidden">{{ T "articles" }}</h2>
       <ul class="blog-posts">
         {{ $posts := where (where .Site.RegularPages "Section" "blogs") "Params.unlisted" "ne" true }}
         {{ $cutoff := now.AddDate -2 0 0 }}
@@ -19,7 +19,7 @@
           </li>
         {{ end }}
       </ul>
-      <p class="archive-link"><a href="{{ `/blogs/` | relURL }}">Vedi tutti gli articoli nell’archivio →</a></p>
+      <p class="archive-link"><a href="{{ "blogs/" | relLangURL }}">{{ T "archive" }} →</a></p>
     </section>
 
     {{ partial "tag_sidebar.html" . }}

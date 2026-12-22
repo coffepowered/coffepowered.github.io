@@ -1,7 +1,6 @@
 baseURL = "https://coffepowered.github.io/"
 title = "AW — notes & thoughts"
 theme = "hugo-bearblog"
-locale = "it-IT"
 defaultContentLanguage = "it"
 timeZone = "Europe/Rome"
 enableRobotsTXT = true
@@ -13,7 +12,7 @@ enableGitInfo = false
 
 [params]
   title = "AW — notes & thoughts"
-  description = "Micro-progetti, appunti su dati e altre note sparse."
+  description = "Appunti su innovazione, dati, lavoro. Con l'umano al centro."
   author = "Andrea Ruggerini"
   favicon = "favicon.ico"
   dateFormat = "02 Jan 2006"
@@ -75,22 +74,50 @@ enableGitInfo = false
   [caches.images]
     dir = ":cacheDir/images"
 
-[[menus.main]]
+[languages.it]
+  label = "Italiano"
+  locale = "it-IT"
+  weight = 1
+
+[[languages.it.menus.main]]
   name = "Articoli"
   url = "/blogs/"
   weight = 10
 
-[[menus.main]]
+[[languages.it.menus.main]]
   name = "Tag"
   url = "/tags/"
   weight = 20
 
-[[menus.main]]
+[[languages.it.menus.main]]
   name = "About"
   url = "/su-questo-sito/"
   weight = 30
 
-[[menus.main]]
+[[languages.it.menus.main]]
   name = "RSS"
   url = "/index.xml"
+  weight = 40
+
+[languages.en]
+  label = "English"
+  locale = "en-US"
+  weight = 2
+
+[languages.en.params]
+  description = "Notes from a humanist technologist."
+
+[[languages.en.menus.main]]
+  name = "Articles"
+  url = "/en/blogs/"
+  weight = 10
+
+[[languages.en.menus.main]]
+  name = "Tags"
+  url = "/en/tags/"
+  weight = 20
+
+[[languages.en.menus.main]]
+  name = "RSS"
+  url = "/en/index.xml"
   weight = 40

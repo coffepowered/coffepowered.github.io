@@ -1,15 +1,15 @@
 <aside class="tag-sidebar" aria-labelledby="tag-title">
-  <h2 id="tag-title">Tag</h2>
+  <h2 id="tag-title">{{ T "tags" }}</h2>
   <div class="tag-cloud">
     {{ range .Site.Taxonomies.tags.ByCount }}
       {{ $visible := where .Pages "Params.unlisted" "ne" true }}
-      {{ if ge (len $visible) 3 }}
+      {{ if ge (len $visible) (cond (eq site.Language.Lang "en") 1 3) }}
         <a class="tag" href="{{ .Page.RelPermalink }}">
           #{{ .Page.Title | lower }}<span class="tag-count">{{ len $visible }}</span>
         </a>
       {{ end }}
     {{ else }}
-      <span>Nessun tag.</span>
+      <span>{{ T "noTags" }}</span>
     {{ end }}
   </div>
 </aside>

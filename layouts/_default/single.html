@@ -2,11 +2,14 @@
   <article class="article">
     <header class="article-header">
       <h1>{{ .Title }}</h1>
+      {{ range .Translations }}
+        <div><a href="{{ .RelPermalink }}" hreflang="{{ .Lang }}" lang="{{ .Lang }}">{{ T "readTranslation" }}</a></div>
+      {{ end }}
       {{ if and (or (eq .Type "blog") (eq .Section "blogs")) (not .Params.hideDate) }}
         <time datetime="{{ .Date.Format `2006-01-02` }}">{{ .Date.Format (default "02 Jan 2006" .Site.Params.dateFormat) }}</time>
       {{ end }}
       {{ with .GetTerms "tags" }}
-        <div class="article-tags" aria-label="Tag">
+        <div class="article-tags" aria-label="{{ T "tags" }}">
           {{ range . }}<a class="tag" href="{{ .RelPermalink }}">#{{ .Title | lower }}</a>{{ end }}
         </div>
       {{ end }}

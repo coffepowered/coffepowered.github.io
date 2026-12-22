@@ -1,7 +1,11 @@
 <div class="site-heading">
-  <a href="{{ `/` | relURL }}" class="title" aria-label="Home">
+  <a href="{{ .Site.Home.RelPermalink }}" class="title" aria-label="Home">
     <span class="site-name">AW</span>
   </a>
   <span>learning <s>from data</s> with humnans</span>
 </div>
-<nav aria-label="Navigazione principale">{{ partial "nav.html" . }}</nav>
+<nav aria-label="{{ T "navigation" }}">{{ partial "nav.html" . }}
+  {{ if .IsHome }}
+    {{ range .Translations }}<a href="{{ .RelPermalink }}" lang="{{ .Lang }}">{{ .Language.Label }}</a>{{ end }}
+  {{ end }}
+</nav>
